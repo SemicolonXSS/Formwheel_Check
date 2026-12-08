@@ -179,7 +179,7 @@
     document.getElementById("improvementChecklistSection").hidden=true;
   };
   document.getElementById("improvementLock").addEventListener("click",function(){
-    localStorage.removeItem("formwheel-check-improvement-joined");
+    try { localStorage.removeItem("formwheel-check-improvement-joined"); } catch (error) { console.warn("Could not clear local checklist membership", error); }
     window.closeImprovementChecklist();
     window.dispatchEvent(new Event("formwheel-improvement-left"));
   });

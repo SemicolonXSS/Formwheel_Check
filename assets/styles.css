@@ -156,13 +156,28 @@ button.primary{
   overflow:hidden;
 }
 
+.category-heading{
+  margin:0;
+}
+
 .category-head{
+  width:100%;
+  border:0;
+  border-radius:0;
+  font:inherit;
+  text-align:start;
+  background:var(--card);
   padding:15px 17px;
   display:flex;
   justify-content:space-between;
   align-items:center;
   gap:10px;
   cursor:pointer;
+}
+
+.category-head:focus-visible{
+  outline:3px solid var(--accent);
+  outline-offset:-4px;
 }
 
 .category-title{

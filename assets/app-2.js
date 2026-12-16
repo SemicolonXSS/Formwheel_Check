@@ -3595,227 +3595,137 @@ async function flushPending(){
 window.addEventListener("online",flushPending);
 window.addEventListener("offline",()=>showFirebaseStatus("기기에 보관 중 · 인터넷 재연결 대기"));
 
-function render(){
+// Keep the controls mounted when a local stage changes or a snapshot arrives.
+const checklistViews = [];
 
-  const root =
-    document.getElementById(
-      "checklist"
-    );
+function buildChecklist(){
+  const root = document.getElementById("checklist");
+  for(const [category, items] of Object.entries(data)){
+    const index = checklistViews.length;
+    const section = document.createElement("section");
+    section.className = "category";
+    section.dataset.category = category;
 
-  root.innerHTML = "";
+    const heading = document.createElement("h3");
+    heading.className = "category-heading";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "category-head";
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.setAttribute("aria-controls", "category-items-" + index);
+    const title = document.createElement("span");
+    title.className = "category-title";
+    title.textContent = category;
+    const count = document.createElement("span");
+    count.className = "category-count";
+    count.id = "cat-" + index;
+    const chevron = document.createElement("span");
+    chevron.className = "chevron";
+    chevron.textContent = "⌄";
+    chevron.setAttribute("aria-hidden", "true");
+    toggle.append(title, count, chevron);
+    heading.append(toggle);
 
-  let index = 0;
+    const list = document.createElement("div");
+    list.className = "items";
+    list.id = "category-items-" + index;
+    toggle.addEventListener("click", () => {
+      const closed = !list.hidden;
+      list.hidden = closed;
+      section.classList.toggle("closed", closed);
+      toggle.setAttribute("aria-expanded", String(!closed));
+    });
 
+    const rows = items.map((item, i) => {
+      const id = category + "::" + i;
+      const row = document.createElement("label");
+      row.className = "item";
+      row.dataset.itemId = id;
+      const control = document.createElement("button");
+      control.type = "button";
+      control.title = "누르면 다음 단계로 이동 (마지막 단계 다음은 미시작)";
+      control.addEventListener("click", () => setStage(id, (stageFor(id) + 1) % STAGES.length));
 
-  for(
-    const [category,items]
-    of Object.entries(data)
-  ){
-
-    const section =
-      document.createElement(
-        "section"
-      );
-
-    section.className =
-      "category";
-    section.dataset.category=category;
-
-
-    const categoryIndex = index;
-
-    const head =
-      document.createElement(
-        "div"
-      );
-
-    head.className =
-      "category-head";
-
-
-    head.innerHTML = `
-
-      <div class="category-title">
-        ${category}
-      </div>
-
-      <div
-        class="category-count"
-        id="cat-${index}"
-      >
-        0 / ${items.length}
-      </div>
-
-      <div class="chevron">
-        ⌄
-      </div>
-
-    `;
-
-
-    head.addEventListener(
-      "click",
-      event=>{
-
-        if(
-          event.target.closest(
-            "input"
-          )
-        ){
-          return;
-        }
-
-        section.classList.toggle(
-          "closed"
-        );
-
+      const text = document.createElement("span");
+      text.className = "item-text";
+      text.textContent = item;
+      const copy = document.createElement("span");
+      copy.className = "item-copy";
+      copy.append(text);
+      const evidence = reviewEvidence[id];
+      let link = null;
+      if(evidence){
+        const note = document.createElement("small");
+        note.className = "review-note " + evidence.status;
+        const status = {verified:"검증 통과", complete:"구현 확인", partial:"일부 구현 · 추가 검증 필요", pending:"미완료"};
+        note.append(document.createTextNode(evidence.date + " · " + status[evidence.status] + " · " + evidence.note + " "));
+        link = document.createElement("a");
+        link.href = "https://github.com/SemicolonXSS/" + evidence.repo + "/blob/main/" + evidence.path;
+        link.textContent = "검토 코드";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.title = "검토한 파일 SHA: " + (evidence.sha || "현재 변경");
+        note.append(link);
+        copy.append(note);
       }
-    );
+      row.append(control, copy);
+      list.append(row);
+      return {id, item, row, control, link, stage: null};
+    });
 
-
-    const list =
-      document.createElement(
-        "div"
-      );
-
-    list.className =
-      "items";
-
-
-    items.forEach(
-      (item,i)=>{
-
-        const id =
-          category +
-          "::" +
-          i;
-
-
-        const label =
-          document.createElement(
-            "label"
-          );
-
-        label.className =
-          "item";
-
-
-        label.dataset.itemId=id;
-        const stage=stageFor(id);
-        const control=document.createElement("button");
-        control.type="button";
-        control.className="stage-button stage-"+stage;
-        control.textContent=(stage+1)+"/5 · "+STAGES[stage];
-        control.title="클릭하면 다음 단계로 이동 (마지막 단계 다음은 미시작)";
-        control.setAttribute("aria-label",item+" : "+STAGES[stage]+". 다음 단계로 변경");
-        control.addEventListener("click",()=>setStage(id,(stageFor(id)+1)%5));
-
-        const span=document.createElement("span");
-        span.className="item-text";
-        span.textContent=item;
-        if(stage===4)label.classList.add("done");
-
-        const copy=document.createElement("span");copy.className="item-copy";copy.append(span);
-        const evidence=reviewEvidence[id];
-        if(evidence){
-          const note=document.createElement("small");note.className="review-note "+evidence.status;
-          const status={verified:"검증 통과",complete:"구현 확인",partial:"일부 구현 · 추가 검증 필요",pending:"미완료"};
-          note.append(document.createTextNode(evidence.date+" · "+status[evidence.status]+" · "+evidence.note+" "));
-          const link=document.createElement("a");
-          link.href="https://github.com/SemicolonXSS/"+evidence.repo+"/blob/main/"+evidence.path;
-          link.textContent="검토 코드";link.target="_blank";link.rel="noopener noreferrer";
-          link.title="검토한 파일 SHA: "+(evidence.sha||"현재 변경");
-          note.append(link);copy.append(note);
-        }
-        label.append(control,copy);
-
-
-        list.appendChild(
-          label
-        );
-
-      }
-    );
-
-
-    section.append(
-      head,
-      list
-    );
-
-
-    root.appendChild(
-      section
-    );
-
-
-    updateCategory(
-      category,
-      index,
-      items.length
-    );
-
-
-    index++;
-
+    section.append(heading, list);
+    root.append(section);
+    checklistViews.push({section, count, rows});
   }
+}
 
+function render(){
+  for(const {rows, count} of checklistViews){
+    let done = 0;
+    for(const view of rows){
+      const stage = stageFor(view.id);
+      if(stage === 4) done++;
+      if(view.stage === stage) continue;
+      view.stage = stage;
+      view.control.className = "stage-button stage-" + stage;
+      const label = (stage + 1) + "/" + STAGES.length + " · " + STAGES[stage];
+      view.control.textContent = label;
+      view.control.setAttribute("aria-label", label + " · " + view.item + ". 다음 단계로 변경");
+      view.row.classList.toggle("done", stage === 4);
+    }
+    const countText = `${done} / ${rows.length}`;
+    if(count.textContent !== countText) count.textContent = countText;
+  }
 
   updateProgress();
   applyReviewFilter();
-
 }
 
 function applyReviewFilter(){
- const mode=document.getElementById("reviewFilter").value;
- for(const section of document.querySelectorAll(".category")){
-  let visible=0;
-  for(const label of section.querySelectorAll("label.item")){
-   const id=label.dataset.itemId;
-   label.hidden=mode==="incomplete"?stageFor(id)===4:mode==="reviewed"?!reviewEvidence[id]:false;
-   if(!label.hidden)visible++;
+  const filter = document.getElementById("reviewFilter");
+  const mode = filter.value;
+  const active = document.activeElement;
+  let hiddenRows;
+  let hiddenIndex;
+  for(const {section, rows} of checklistViews){
+    let visible = 0;
+    rows.forEach(({id, row, control, link}, index) => {
+      const hidden = mode === "incomplete" ? stageFor(id) === 4 : mode === "reviewed" && !reviewEvidence[id];
+      if(row.hidden !== hidden) row.hidden = hidden;
+      if(!hidden) visible++;
+      else if(active && (active === control || active === link)){
+        hiddenRows = rows;
+        hiddenIndex = index;
+      }
+    });
+    const sectionHidden = visible === 0;
+    if(section.hidden !== sectionHidden) section.hidden = sectionHidden;
   }
-  section.hidden=!visible;
- }
-}
-
-function updateCategory(
-  category,
-  index,
-  total
-){
-
-  let done = 0;
-
-
-  for(
-    let i=0;
-    i<total;
-    i++
-  ){
-
-    if(stageFor(category+"::"+i)===4){
-
-      done++;
-
-    }
-
+  if(hiddenRows){
+    const next = hiddenRows.slice(hiddenIndex + 1).find(view => !view.row.hidden) ||
+      hiddenRows.slice(0, hiddenIndex).findLast(view => !view.row.hidden);
+    (next?.control || filter).focus();
   }
-
-
-  const el =
-    document.getElementById(
-      "cat-" + index
-    );
-
-
-  if(el){
-
-    el.textContent =
-      `${done} / ${total}`;
-
-  }
-
 }
 
 
@@ -3866,4 +3776,5 @@ function resetList(){
 }
 
 
+buildChecklist();
 render();

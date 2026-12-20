@@ -40,7 +40,10 @@ const firebaseConfig = {
 };
 
 
-const app = initializeApp(firebaseConfig);
+import {getApps} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {getAuth,onIdTokenChanged} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+const app = getApps().find(a=>a.name==="[DEFAULT]") || initializeApp(firebaseConfig);
+const auth=getAuth(app);
 
 const db = getDatabase(app);
 
@@ -79,7 +82,12 @@ async function syncReviewedItems(){
  }finally{migrationRunning=false;}
 }
 showFirebaseStatus("🔄 Firebase 연결 중...");
-onValue(checklistRef,snapshot=>{
+let stopChecklist;
+onIdTokenChanged(auth,user=>{
+ stopChecklist?.();stopChecklist=null;
+ clearTimeout(migrationRetry);receivedSnapshot=false;firebaseReady=false;
+ if(!user||user.isAnonymous){showFirebaseStatus("기기에 저장 중 · 공유 목록 동기화는 제작자 로그인 후 이용할 수 있어요.");return}
+ stopChecklist=onValue(checklistRef,snapshot=>{
  const remoteData=snapshot.val();receivedSnapshot=true;
  reviewSynced=reviewBatches.every(batch=>!!remoteData?.[batch.version]);state=reconcileState(remoteData);
  cacheState();render();updateReady();
@@ -87,7 +95,8 @@ onValue(checklistRef,snapshot=>{
   showFirebaseStatus(reviewSynced?"☑️ Firebase 연결됨 · 공유 목록":"🔄 검토 결과 동기화 중...");
 },error=>{
  receivedSnapshot=false;firebaseReady=false;
- showFirebaseStatus("❌ Firebase 읽기 실패 · 기기에 보관 중");
+ showFirebaseStatus("공유 목록 접근 권한을 확인하세요 · 기기에 보관 중");
+});
 });
 onValue(ref(db,".info/connected"),snapshot=>{
  firebaseConnected=snapshot.val()===true;updateReady();
